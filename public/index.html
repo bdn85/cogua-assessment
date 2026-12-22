@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe reader</title>
+<style>
+  :root {
+    --bg: #fafaf7; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --border: #e2e1da;
+    --accent: #2f6f4f; --accent-text: #ffffff; --ok: #2f6f4f; --warn: #9a6a00; --bad: #b3261e;
+    --ok-bg: #e7f2ec; --warn-bg: #fbf1d9; --bad-bg: #fbe9e7; --code: #f2f1ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #1f1f1c; --text: #ecebe6; --muted: #a09f98; --border: #34342f;
+      --accent: #6fbf94; --accent-text: #0f1a14; --ok: #6fbf94; --warn: #e3b453; --bad: #f08a80;
+      --ok-bg: #1c2e24; --warn-bg: #33291a; --bad-bg: #3a1f1c; --code: #2a2a26;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 130px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font: inherit; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .6; cursor: progress; }
+  label.check { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  input[type=number] { width: 80px; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .mode { font-size: 13px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  code, .quote { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .muted { color: var(--muted); }
+  .error { color: var(--bad); }
+  ul.issues { margin: 6px 0 0; padding-left: 18px; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 20px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .chips button { padding: 4px 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Recipe reader</h1>
+  <p class="lead">Paste a messy recipe. Claude reads each ingredient, a rule-based checker verifies it, failures go back to Claude with the error (2 retries), and anything still wrong lands on the "needs a look" list.</p>
+
+  <section class="panel">
+    <textarea id="recipe" placeholder="e.g. 2 lbs ground beef, 1 onion diced, salt to taste. Serves 4."></textarea>
+    <div class="row">
+      <button class="primary" id="go">Read recipe</button>
+      <span class="muted">Samples:</span>
+      <span id="samples" class="row" style="margin:0"></span>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="fault"> Inject faults into the first AI answer (to see the checker work)</label>
+    </div>
+    <div class="row mode" id="mode"></div>
+  </section>
+
+  <div id="out"></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const usd = (n) => (n < 0.01 ? "$" + n.toFixed(4) : "$" + n.toFixed(3));
+let last = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+async function init() {
+  const s = await api("/api/status");
+  $("mode").textContent = s.live
+    ? `Live: calls Claude. Today's spend ${usd(s.budget.spentUsd)} of ${usd(s.budget.limitUsd)} cap.`
+    : "Demo mode (no API key): the three samples replay saved, hand-scripted responses. Set ANTHROPIC_API_KEY to read anything.";
+  for (const r of s.samples) {
+    const b = document.createElement("button");
+    b.textContent = "#" + (s.samples.indexOf(r) + 1) + " " + r.id;
+    b.onclick = () => { $("recipe").value = r.text; };
+    $("samples").appendChild(b);
+  }
+}
+
+function fmtAmount(i) {
+  const main = [i.amount, i.unit].filter((x) => x !== null).join(" ");
+  return main || '<span class="muted">none</span>';
+}
+
+function fmtAlt(a) {
+  if (!a) return '<span class="muted">-</span>';
+  return esc([a.amount, a.unit, a.name].filter((x) => x !== null).join(" ")) + (a.note ? ` <span class="muted">${esc(a.note)}</span>` : "");
+}
+
+function issues(list) {
+  return `<ul class="issues">${list.map((e) => `<li><code>${esc(e.rule)}</code> ${esc(e.message)}</li>`).join("")}</ul>`;
+}
+
+function render(data) {
+  const r = data.result;
+  const fixed = r.ingredients.filter((i) => i.fixedOnAttempt > 0).length;
+  let html = `<section class="panel"><h2>${esc(r.title || "Ingredients")}</h2>
+    <div class="stats">
+      <div class="stat"><b>${r.ingredients.length}</b><span>accepted</span></div>
+      <div class="stat"><b>${fixed}</b><span>fixed by retry</span></div>
+      <div class="stat"><b>${r.needsReview.length}</b><span>needs a look</span></div>
+      <div class="stat"><b>${usd(r.totals.costUsd)}</b><span>${r.totals.calls} AI call(s), ${r.totals.inputTokens} in / ${r.totals.outputTokens} out tokens</span></div>
+    </div></section>`;
+
+  html += `<section class="panel"><div class="scroll"><table>
+    <tr><th>Ingredient</th><th>Amount</th><th>Alternative</th><th>Notes</th><th>From the recipe</th><th>Checker</th></tr>
+    ${r.ingredients.map((i) => `<tr>
+      <td><b>${esc(i.name)}</b>${i.size ? ` <span class="muted">(${esc(i.size)})</span>` : ""}</td>
+      <td>${fmtAmount(i)}</td>
+      <td>${fmtAlt(i.alternative)}</td>
+      <td>${esc([i.preparation, i.note].filter(Boolean).join("; "))}${i.warnings.map((w) => `<div class="muted">${esc(w)}</div>`).join("")}</td>
+      <td><span class="quote">${esc(i.source_text)}</span></td>
+      <td>${i.fixedOnAttempt ? `<span class="badge warn">fixed on retry ${i.fixedOnAttempt}</span>` : '<span class="badge ok">passed</span>'}</td>
+    </tr>`).join("")}
+  </table></div></section>`;
+
+  if (r.needsReview.length) {
+    html += `<section class="panel"><h2>Needs a look <span class="badge bad">${r.needsReview.length}</span></h2>
+      ${r.needsReview.map((n) => `<div style="margin-bottom:12px">
+        <b>#${n.id}</b> <span class="muted">${esc(n.reason)}</span>${issues(n.lastErrors)}
+        <details><summary>What it tried (${n.history.length} attempt(s))</summary>
+          ${n.history.map((h) => `<div style="margin-top:6px">Attempt ${h.attempt}: <code>${esc(JSON.stringify(h.ingredient))}</code>${issues(h.errors)}</div>`).join("")}
+        </details></div>`).join("")}
+    </section>`;
+  }
+
+  if (r.removed.length) {
+    html += `<section class="panel"><h2>Withdrawn by the AI after a checker error</h2>
+      ${r.removed.map((x) => `<div><code>${esc(x.ingredient?.source_text)}</code> ${issues(x.errors)}</div>`).join("")}</section>`;
+  }
+
+  html += `<section class="panel" id="scale"><h2>Scale servings</h2><div id="scaleBody"></div></section>`;
+
+  html += `<section class="panel"><details><summary>Call log (${r.calls.length})</summary><div class="scroll"><table>
+    <tr><th>Call</th><th>Model</th><th>Tokens in / out</th><th>Cost</th><th>Time</th><th></th></tr>
+    ${r.calls.map((c) => `<tr><td>${c.kind} ${c.attempt}</td><td>${esc(c.model)}</td><td>${c.usage.input_tokens} / ${c.usage.output_tokens}</td><td>${usd(c.costUsd)}</td><td>${c.latencyMs} ms</td><td class="error">${esc(c.failure || "")}</td></tr>`).join("")}
+  </table></div></details></section>`;
+
+  $("out").innerHTML = html;
+  renderScale(data);
+}
+
+function renderScale(data) {
+  const r = data.result;
+  const base = data.base;
+  const body = $("scaleBody");
+  if (r.servingsIssue) body.insertAdjacentHTML("beforeend", `<p class="error">The recipe's servings didn't pass the checker (${esc(r.servingsIssue)}), so they were dropped.</p>`);
+
+  if (base.status === "ask") {
+    body.insertAdjacentHTML("beforeend", `<p>${esc(base.question)}</p>
+      <div class="row chips">${base.suggestions.map((n) => `<button data-base="${n}">${n}</button>`).join("")}
+      <input type="number" min="1" step="1" id="baseIn" placeholder="serves"> <span class="muted">${esc(base.unit)}</span></div>`);
+    body.querySelectorAll("[data-base]").forEach((b) => (b.onclick = () => { $("baseIn").value = b.dataset.base; }));
+  } else {
+    body.insertAdjacentHTML("beforeend", `<p>The recipe makes <b>${base.approximate ? "about " : ""}${base.base} ${esc(base.unit)}</b>.</p>`);
+  }
+  body.insertAdjacentHTML("beforeend", `<div class="row">Scale to <input type="number" min="1" step="1" id="target" value="${base.status === "ok" ? base.base * 2 : 4}"> ${esc(base.unit)} <button id="doScale">Scale</button></div><div id="scaled"></div>`);
+
+  $("doScale").onclick = async () => {
+    const userBase = base.status === "ask" ? Number($("baseIn").value) : undefined;
+    if (base.status === "ask" && !(userBase > 0)) {
+      $("scaled").innerHTML = `<p class="error">Tell me how many the recipe serves first. I won't guess.</p>`;
+      return;
+    }
+    try {
+      const s = await api("/api/scale", { ingredients: r.ingredients, servings: r.servings, base: userBase, target: Number($("target").value) });
+      $("scaled").innerHTML = `<p class="muted">From ${s.base.base} to ${$("target").value} ${esc(s.base.unit)} (x${(Number($("target").value) / s.base.base).toFixed(2)})</p>
+        <ul>${s.scaled.map((i) => `<li>${esc(i.display)}${i.scaledAmount === null ? ' <span class="muted">(not scaled: no amount)</span>' : ""}</li>`).join("")}</ul>`;
+    } catch (e) {
+      $("scaled").innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    }
+  };
+}
+
+$("go").onclick = async () => {
+  const btn = $("go");
+  btn.disabled = true;
+  btn.textContent = "Reading...";
+  $("out").innerHTML = "";
+  try {
+    last = await api("/api/parse", { recipe: $("recipe").value, injectFault: $("fault").checked });
+    render(last);
+  } catch (e) {
+    $("out").innerHTML = `<section class="panel error">${esc(e.message)}</section>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Read recipe";
+  }
+};
+
+init().catch((e) => { $("mode").textContent = e.message; });
+</script>
+</body>
+</html>
