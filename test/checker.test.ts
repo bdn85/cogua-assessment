@@ -106,6 +106,15 @@ describe("checkIngredient", () => {
     ]);
   });
 
+  it("rejects an item the recipe says was taken out", () => {
+    const cream = item({ name: "heavy cream", amount: null, unit: null, source_text: "heavy cream" });
+    expect(rules(cream, pasta)).toEqual(["mentioned_as_removed"]);
+    // Other ingredients in the same recipe are unaffected.
+    expect(rules(item({ name: "parmesan", amount: null, unit: null, source_text: "parmesan" }), pasta)).toEqual([]);
+    // "without" alone is not a removal.
+    expect(rules(item({ name: "chicken", amount: 2, unit: "lbs", source_text: "2 lbs chicken" }), "2 lbs chicken without skin.")).toEqual([]);
+  });
+
   it("rejects a quote that cuts a number in half", () => {
     // "2 tsp jarred" is a substring of "1 1/2 tsp jarred", but not a real quote of it.
     const r = rules(item({ name: "garlic", amount: 2, unit: "tsp", source_text: "2 tsp jarred" }), pasta);

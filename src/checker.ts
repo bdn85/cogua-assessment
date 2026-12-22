@@ -25,6 +25,7 @@ export type RuleId =
   | "alt_quote_not_in_recipe"
   | "alt_amount_not_in_quote"
   | "alt_unit_unknown"
+  | "mentioned_as_removed"
   | "servings_quote_not_in_recipe"
   | "servings_not_in_quote"
   | "servings_range_invalid";
@@ -166,6 +167,15 @@ export function checkIngredient(raw: unknown, recipe: string): CheckResult {
     });
   }
 
+  // Rule 1b: the recipe doesn't say this item was taken out.
+  const removal = removalPhraseAround(quote, recipe);
+  if (removal) {
+    errors.push({
+      rule: "mentioned_as_removed",
+      message: `the recipe says "${removal}" in the same sentence as "${quote}", so it may not be used; remove it unless the recipe still uses it`,
+    });
+  }
+
   // Rule 2: the name is real and comes from the quote.
   if (item.name.trim() === "") {
     errors.push({ rule: "name_empty", message: "name is empty" });
@@ -206,6 +216,42 @@ export function checkIngredient(raw: unknown, recipe: string): CheckResult {
     warnings,
     normalized: { ...item, unit, alternative },
   };
+}
+
+/**
+ * Phrases that say an ingredient was taken out ("the original had heavy
+ * cream but i cut it"). Kept to strong, specific phrases: "without" is
+ * deliberately absent because "chicken without skin" is still chicken.
+ */
+const REMOVAL_PHRASES = [
+  "cut it",
+  "cut that",
+  "cut them",
+  "left it out",
+  "left out",
+  "leave it out",
+  "leave out",
+  "omit",
+  "omitted",
+  "original had",
+  "originally had",
+  "no longer",
+  "don't use",
+  "do not use",
+  "skip it",
+];
+
+/** Returns the removal phrase found in the same sentence as the quote, if any. */
+export function removalPhraseAround(quote: string, recipe: string): string | null {
+  const q = normalizeSpace(quote).toLowerCase();
+  if (!q) return null;
+  const sentences = normalizeSpace(recipe).toLowerCase().split(/(?<=[.!?])\s+/);
+  for (const sentence of sentences) {
+    if (!sentence.includes(q)) continue;
+    const found = REMOVAL_PHRASES.find((p) => new RegExp(`\\b${p}\\b`).test(sentence));
+    if (found) return found;
+  }
+  return null;
 }
 
 /**

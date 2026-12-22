@@ -62,7 +62,9 @@ export class ClaudeModel implements RecipeModel {
     const started = Date.now();
     const response = await this.client.beta.messages.parse({
       model: this.model,
-      max_tokens: 16000,
+      // A recipe's JSON is a few hundred tokens; this ceiling bounds the
+      // worst-case cost of one call (8192 x $20/M = $0.16 on Opus 5.5).
+      max_tokens: Number(process.env.RECIPE_MAX_OUTPUT_TOKENS ?? 8192),
       system: EXTRACT_SYSTEM,
       messages: [{ role: "user", content: userMessage }],
       output_config: { effort: this.effort, format: betaZodOutputFormat(schema) },

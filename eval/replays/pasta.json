@@ -44,7 +44,8 @@
             "id": 4,
             "action": "replace",
             "ingredient": { "name": "parmesan", "amount": 1, "unit": "lots", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "parmesan?? lots" }
-          }
+          },
+          { "id": 5, "action": "remove", "ingredient": null }
         ]
       },
       "model": "scripted",
