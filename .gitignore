@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+logs/
+.env
+.env.*
+!.env.example
+# Local Claude Code settings can hold machine-specific config or credentials.
+.claude/
+*.log
+.DS_Store

@@ -1,0 +1,29 @@
+{
+  "name": "recipe-reader",
+  "version": "1.0.0",
+  "description": "A recipe reader that checks its own work: Claude extracts ingredients, deterministic rules verify them, failures are retried with the error and then flagged for a human.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "parse": "tsx src/cli.ts",
+    "eval": "tsx eval/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run eval -- --replay"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  }
+}
