@@ -1,0 +1,30 @@
+{
+  "id": "chili",
+  "notes": "'Simmer 1 hr' is a step and 'Serves 6-8' is a yield; neither is an ingredient. Servings is a range, so scaling must ask which number to start from.",
+  "servings": { "min": 6, "max": 8 },
+  "scaling": "ask",
+  "must_not_include": ["simmer", "serves"],
+  "ingredients": [
+    { "name": "ground beef", "aliases": ["beef"], "amount": 2, "unit": "lb", "alternative": null, "source_contains": "2 lbs ground beef" },
+    { "name": "onion", "aliases": [], "amount": 1, "unit": null, "alternative": null, "source_contains": "1 onion" },
+    {
+      "name": "kidney beans",
+      "aliases": ["kidney bean"],
+      "amount": 1,
+      "unit": "can",
+      "alternative": null,
+      "source_contains": "1 (15 oz) can kidney beans",
+      "accept": [{ "amount": 15, "unit": "oz", "alternative": null }]
+    },
+    {
+      "name": "chili powder",
+      "aliases": [],
+      "amount": 1,
+      "unit": "tbsp",
+      "alternative": { "amount": 2, "unit": "tbsp" },
+      "source_contains": "1 tbsp chili powder"
+    },
+    { "name": "crushed tomatoes", "aliases": ["tomatoes", "tomato"], "amount": 1, "unit": "can", "alternative": null, "source_contains": "1 can crushed tomatoes" },
+    { "name": "salt", "aliases": [], "amount": null, "unit": null, "alternative": null, "source_contains": "salt to taste" }
+  ]
+}

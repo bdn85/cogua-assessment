@@ -1,0 +1,57 @@
+{
+  "source": "scripted",
+  "model": "scripted",
+  "extract": {
+    "data": {
+      "title": "Grandma's Chili",
+      "ingredients": [
+        { "name": "ground beef", "amount": 2, "unit": "lbs", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "2 lbs ground beef" },
+        { "name": "onion", "amount": 1, "unit": null, "size": null, "preparation": "diced", "note": null, "alternative": null, "source_text": "1 onion diced" },
+        { "name": "kidney beans", "amount": 1, "unit": "can", "size": "15 oz", "preparation": "drained", "note": null, "alternative": null, "source_text": "1 (15 oz) can kidney beans drained" },
+        {
+          "name": "chili powder",
+          "amount": 1,
+          "unit": "tbsp",
+          "size": null,
+          "preparation": null,
+          "note": null,
+          "alternative": { "name": null, "amount": 2, "unit": "tbsp", "note": "if you like it hot", "source_text": "2 if you like it hot" },
+          "source_text": "1 tbsp chili powder (2 if hot)"
+        },
+        { "name": "crushed tomatoes", "amount": 1, "unit": "can", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "1 can crushed tomatoes" },
+        { "name": "salt", "amount": null, "unit": null, "size": null, "preparation": null, "note": "to taste", "alternative": null, "source_text": "salt to taste" },
+        { "name": "simmer", "amount": 1, "unit": "hr", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "Simmer 1 hr" }
+      ],
+      "servings": { "min": 6, "max": 8, "unit": "servings", "approximate": false, "source_text": "Serves 6-8" }
+    },
+    "model": "scripted",
+    "usage": { "input_tokens": 0, "output_tokens": 0 },
+    "stopReason": "end_turn"
+  },
+  "repairs": [
+    {
+      "data": {
+        "fixes": [
+          {
+            "id": 3,
+            "action": "replace",
+            "ingredient": {
+              "name": "chili powder",
+              "amount": 1,
+              "unit": "tbsp",
+              "size": null,
+              "preparation": null,
+              "note": null,
+              "alternative": { "name": null, "amount": 2, "unit": "tbsp", "note": "if you like it hot", "source_text": "2 if you like it hot" },
+              "source_text": "1 tbsp chili powder (2 if you like it hot)"
+            }
+          },
+          { "id": 6, "action": "remove", "ingredient": null }
+        ]
+      },
+      "model": "scripted",
+      "usage": { "input_tokens": 0, "output_tokens": 0 },
+      "stopReason": "end_turn"
+    }
+  ]
+}

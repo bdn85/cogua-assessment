@@ -1,0 +1,23 @@
+{
+  "id": "pancakes",
+  "notes": "'(NOT soda)' is a warning, not an alternative. 'pinch' is a real unit with an implied amount of 1. 'Makes about 12 pancakes' is a single number, so scaling can start from 12.",
+  "servings": { "min": 12, "max": 12 },
+  "scaling": "ok",
+  "must_not_include": ["baking soda", "soda"],
+  "ingredients": [
+    { "name": "flour", "aliases": [], "amount": 200, "unit": "g", "alternative": null, "source_contains": "200g flour" },
+    { "name": "eggs", "aliases": ["egg"], "amount": 2, "unit": null, "alternative": null, "source_contains": "2 eggs" },
+    { "name": "milk", "aliases": [], "amount": 300, "unit": "ml", "alternative": null, "source_contains": "300 ml milk" },
+    { "name": "sugar", "aliases": [], "amount": 1, "unit": "tbsp", "alternative": null, "source_contains": "1 tbsp sugar" },
+    { "name": "baking powder", "aliases": [], "amount": 1, "unit": "tsp", "alternative": null, "source_contains": "1 tsp baking powder" },
+    {
+      "name": "salt",
+      "aliases": [],
+      "amount": 1,
+      "unit": "pinch",
+      "alternative": null,
+      "source_contains": "pinch of salt",
+      "accept": [{ "amount": null, "unit": "pinch", "alternative": null }]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "source": "scripted",
+  "model": "scripted",
+  "extract": {
+    "data": {
+      "title": "Lemon Garlic Pasta",
+      "ingredients": [
+        {
+          "name": "spaghetti",
+          "amount": 0.5,
+          "unit": "box",
+          "size": null,
+          "preparation": null,
+          "note": "about",
+          "alternative": { "name": null, "amount": 8, "unit": "oz", "note": null, "source_text": "(8oz)" },
+          "source_text": "about half a box of spaghetti (8oz)"
+        },
+        {
+          "name": "garlic",
+          "amount": 3,
+          "unit": "cloves",
+          "size": null,
+          "preparation": null,
+          "note": null,
+          "alternative": { "name": "jarred garlic", "amount": 1.5, "unit": "tsp", "note": null, "source_text": "1 1/2 tsp jarred" },
+          "source_text": "3 cloves garlic or 1 1/2 tsp jarred"
+        },
+        { "name": "olive oil", "amount": 0.25, "unit": "cup", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "1/4 cup olive oil" },
+        { "name": "lemon", "amount": 1, "unit": null, "size": null, "preparation": null, "note": "zest and juice", "alternative": null, "source_text": "zest of 1 lemon plus the juice" },
+        { "name": "parmesan", "amount": 1, "unit": "cup", "size": null, "preparation": null, "note": "lots", "alternative": null, "source_text": "parmesan?? lots" },
+        { "name": "heavy cream", "amount": null, "unit": null, "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "heavy cream" }
+      ],
+      "servings": null
+    },
+    "model": "scripted",
+    "usage": { "input_tokens": 0, "output_tokens": 0 },
+    "stopReason": "end_turn"
+  },
+  "repairs": [
+    {
+      "data": {
+        "fixes": [
+          {
+            "id": 4,
+            "action": "replace",
+            "ingredient": { "name": "parmesan", "amount": 1, "unit": "lots", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "parmesan?? lots" }
+          }
+        ]
+      },
+      "model": "scripted",
+      "usage": { "input_tokens": 0, "output_tokens": 0 },
+      "stopReason": "end_turn"
+    },
+    {
+      "data": {
+        "fixes": [
+          {
+            "id": 4,
+            "action": "replace",
+            "ingredient": { "name": "parmesan", "amount": 2, "unit": "handful", "size": null, "preparation": null, "note": "lots", "alternative": null, "source_text": "parmesan?? lots" }
+          }
+        ]
+      },
+      "model": "scripted",
+      "usage": { "input_tokens": 0, "output_tokens": 0 },
+      "stopReason": "end_turn"
+    }
+  ]
+}

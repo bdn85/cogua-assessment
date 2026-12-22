@@ -1,0 +1,22 @@
+{
+  "source": "scripted",
+  "model": "scripted",
+  "extract": {
+    "data": {
+      "title": "Pancakes",
+      "ingredients": [
+        { "name": "flour", "amount": 200, "unit": "g", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "200g flour" },
+        { "name": "eggs", "amount": 2, "unit": null, "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "2 eggs" },
+        { "name": "milk", "amount": 300, "unit": "ml", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "300 ml milk" },
+        { "name": "sugar", "amount": 1, "unit": "tbsp", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "1 tbsp sugar" },
+        { "name": "baking powder", "amount": 1, "unit": "tsp", "size": null, "preparation": null, "note": "not baking soda", "alternative": null, "source_text": "1 tsp baking powder (NOT soda)" },
+        { "name": "salt", "amount": 1, "unit": "pinch", "size": null, "preparation": null, "note": null, "alternative": null, "source_text": "pinch of salt" }
+      ],
+      "servings": { "min": 12, "max": 12, "unit": "pancakes", "approximate": true, "source_text": "Makes about 12 pancakes" }
+    },
+    "model": "scripted",
+    "usage": { "input_tokens": 0, "output_tokens": 0 },
+    "stopReason": "end_turn"
+  },
+  "repairs": []
+}

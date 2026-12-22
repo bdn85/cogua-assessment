@@ -1,0 +1,32 @@
+{
+  "id": "pasta",
+  "notes": "No servings stated: scaling must ask. Heavy cream was cut, so it must not appear. Parmesan has no amount ('lots' is not a quantity). Lemon zest and juice come from one lemon.",
+  "servings": null,
+  "scaling": "ask",
+  "must_not_include": ["heavy cream", "cream"],
+  "ingredients": [
+    {
+      "name": "spaghetti",
+      "aliases": ["pasta"],
+      "amount": 8,
+      "unit": "oz",
+      "alternative": { "amount": 0.5, "unit": "box" },
+      "source_contains": "spaghetti (8oz)",
+      "accept": [
+        { "amount": 0.5, "unit": "box", "alternative": { "amount": 8, "unit": "oz" } },
+        { "amount": 0.5, "unit": "box", "alternative": null }
+      ]
+    },
+    {
+      "name": "garlic",
+      "aliases": [],
+      "amount": 3,
+      "unit": "clove",
+      "alternative": { "amount": 1.5, "unit": "tsp" },
+      "source_contains": "3 cloves garlic"
+    },
+    { "name": "olive oil", "aliases": ["oil"], "amount": 0.25, "unit": "cup", "alternative": null, "source_contains": "1/4 cup olive oil" },
+    { "name": "lemon", "aliases": ["lemon zest", "lemons"], "amount": 1, "unit": null, "alternative": null, "source_contains": "1 lemon" },
+    { "name": "parmesan", "aliases": ["parmesan cheese", "parmigiano"], "amount": null, "unit": null, "alternative": null, "source_contains": "parmesan" }
+  ]
+}
