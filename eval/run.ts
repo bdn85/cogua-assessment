@@ -1,12 +1,14 @@
 /**
- * npm run eval            live if an API credential is set, otherwise replay
- * npm run eval -- --live  force live calls to Claude
- * npm run eval -- --replay      replay eval/replays/<id>.json (no key, no cost)
- * npm run eval -- --record      live, and save responses to eval/replays/ for later replay
+ * npm run eval                  live if an API credential is set, otherwise replay
+ * npm run eval -- --live        force live calls to Claude
+ * npm run eval -- --replay      replay recorded real responses (no key, no cost)
+ * npm run eval -- --scripted    replay the hand-scripted responses (exercise retry / needs-a-look)
+ * npm run eval -- --record      live, and save responses to eval/replays/recorded/
  * npm run eval -- --inject-fault  corrupt the first extraction to show the checker + retry
  * npm run eval -- --only pasta  run a single recipe
  */
-import { readFileSync } from "node:fs";
+import { hasAnthropicCredential } from "../src/env.js";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { ClaudeModel, type RecipeModel } from "../src/model.js";
@@ -23,8 +25,12 @@ const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : undefined;
 
-const hasCredential = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-const live = flag("live") || flag("record") || (!flag("replay") && hasCredential);
+const hasCredential = hasAnthropicCredential();
+const live = flag("live") || flag("record") || (!flag("replay") && !flag("scripted") && hasCredential);
+if (flag("record") && flag("inject-fault")) {
+  console.error("--record and --inject-fault can't be combined: the recording would hold repairs of fake faults.");
+  process.exit(1);
+}
 
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code: number) => (s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -35,9 +41,11 @@ const dim = paint(2);
 const bold = paint(1);
 
 function modelFor(id: string): RecipeModel {
-  const replayPath = join(here, "replays", `${id}.json`);
+  const recorded = join(here, "replays", "recorded", `${id}.json`);
+  const scripted = join(here, "replays", "scripted", `${id}.json`);
+  const replayPath = !flag("scripted") && existsSync(recorded) ? recorded : scripted;
   let model: RecipeModel = live ? new ClaudeModel() : ReplayModel.fromFile(replayPath);
-  if (flag("record")) model = new RecordingModel(model, replayPath);
+  if (flag("record")) model = new RecordingModel(model, recorded);
   if (flag("inject-fault")) model = new FaultInjectingModel(model);
   return model;
 }
@@ -82,9 +90,11 @@ async function main() {
   if (!live) {
     console.log(
       yellow(
-        "REPLAY MODE: no API credential found, so model responses come from eval/replays/.\n" +
-          "Files marked \"scripted\" were written by hand to exercise the pipeline; they are not real model output.\n" +
-          "Set ANTHROPIC_API_KEY (or run with --live) to grade the real model.",
+        flag("scripted")
+          ? "SCRIPTED REPLAY: responses come from eval/replays/scripted/, written by hand to exercise the\n" +
+              "retry, withdraw and needs-a-look paths. They are not real model output."
+          : "REPLAY MODE: no live calls. Responses come from eval/replays/recorded/ (real Claude responses saved\n" +
+              "with --record), falling back to the hand-scripted ones. Set ANTHROPIC_API_KEY or pass --live for a live run.",
       ),
     );
   }

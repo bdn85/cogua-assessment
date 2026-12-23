@@ -5,12 +5,13 @@
  * npm run parse -- recipe.txt --inject-fault  demo the checker
  * npm run parse -- recipe.txt --json          print the full result as JSON
  */
+import "./env.js";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { ClaudeModel, type RecipeModel } from "./model.js";
 import { FaultInjectingModel } from "./fault.js";
 import { processRecipe } from "./pipeline.js";
-import { resolveBase, scaleIngredients } from "./scale.js";
+import { formatAmount, resolveBase, scaleIngredients } from "./scale.js";
 import { JsonlLogger, DEFAULT_LOG_PATH } from "./log.js";
 import { formatUsd } from "./cost.js";
 
@@ -55,7 +56,8 @@ async function main() {
   console.log(`\n${result.title ?? "Recipe"}`);
   for (const i of result.ingredients) {
     const tag = i.fixedOnAttempt ? `  [fixed on retry ${i.fixedOnAttempt}]` : "";
-    console.log(`  - ${[i.amount, i.unit, i.name].filter((x) => x !== null).join(" ")}${tag}   <- "${i.source_text}"`);
+    const amount = i.amount === null ? null : formatAmount(i.amount, i.unit);
+    console.log(`  - ${[amount, i.unit, i.name].filter((x) => x !== null).join(" ")}${tag}   <- "${i.source_text}"`);
   }
   for (const n of result.needsReview) {
     console.log(`  ? NEEDS A LOOK #${n.id}: ${n.reason}: ${n.lastErrors.map((e) => e.message).join("; ")}`);

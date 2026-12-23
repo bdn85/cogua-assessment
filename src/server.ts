@@ -1,5 +1,6 @@
+import { hasAnthropicCredential } from "./env.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { ClaudeModel, type RecipeModel } from "./model.js";
@@ -15,7 +16,7 @@ import { RECIPES } from "../eval/recipes.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT ?? 3000);
-const hasCredential = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+const hasCredential = hasAnthropicCredential();
 const maxCostUsd = Number(process.env.MAX_COST_PER_RECIPE_USD ?? DEFAULTS.maxCostUsd);
 const budget = new DailyBudget(Number(process.env.DAILY_BUDGET_USD ?? 20));
 const logger = new JsonlLogger(DEFAULT_LOG_PATH);
@@ -46,7 +47,9 @@ function pickModel(recipe: string, injectFault: boolean): RecipeModel {
         "No ANTHROPIC_API_KEY is set, so only the three sample recipes work (they replay saved responses). Set a key to read any recipe.",
       );
     }
-    model = ReplayModel.fromFile(join(root, "eval", "replays", `${sample.id}.json`));
+    const recorded = join(root, "eval", "replays", "recorded", `${sample.id}.json`);
+    const scripted = join(root, "eval", "replays", "scripted", `${sample.id}.json`);
+    model = ReplayModel.fromFile(existsSync(recorded) ? recorded : scripted);
   }
   return injectFault ? new FaultInjectingModel(model) : model;
 }

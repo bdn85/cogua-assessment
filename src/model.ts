@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { EnvHttpProxyAgent, fetch as undiciFetch } from "undici";
 import { ExtractionSchema, RepairSchema, type Extraction, type Repair } from "./schema.js";
 import { EXTRACT_SYSTEM, extractUserMessage, repairUserMessage, type FailedItem } from "./prompts.js";
 import type { Usage } from "./cost.js";
@@ -20,6 +21,20 @@ export interface RecipeModel {
   readonly label: string;
   extract(recipe: string): Promise<ModelCall<Extraction>>;
   repair(recipe: string, failed: FailedItem[]): Promise<ModelCall<Repair>>;
+}
+
+/**
+ * Node's built-in fetch ignores HTTPS_PROXY / HTTP_PROXY. When either is
+ * set, route the SDK through undici's EnvHttpProxyAgent, which honours
+ * them and NO_PROXY. Without a proxy set, the SDK's default fetch is used.
+ */
+function proxyOptions(): ConstructorParameters<typeof Anthropic>[0] {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy;
+  if (!proxy) return {};
+  return {
+    fetch: undiciFetch as unknown as typeof globalThis.fetch,
+    fetchOptions: { dispatcher: new EnvHttpProxyAgent() } as Record<string, unknown>,
+  };
 }
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -43,7 +58,7 @@ export class ClaudeModel implements RecipeModel {
     this.effort = opts.effort ?? (process.env.RECIPE_EFFORT as Effort | undefined) ?? "low";
     // The SDK retries 429/5xx/connection errors itself (2 retries, backoff),
     // so this class only deals with the content of a successful response.
-    this.client = opts.client ?? new Anthropic();
+    this.client = opts.client ?? new Anthropic(proxyOptions());
     this.label = `${this.model} (effort ${this.effort})`;
   }
 
