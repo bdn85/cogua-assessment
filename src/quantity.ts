@@ -76,7 +76,11 @@ export function hasQuantity(text: string): boolean {
   return quantitiesIn(text).length > 0;
 }
 
-/** Float-safe equality for amounts (1/3 written as 0.333 still matches). */
+/**
+ * Float-safe equality for amounts: 1/3 written as 0.33 still matches.
+ * The tolerance is absolute, not relative: a relative one would let
+ * 201 pass for "200g".
+ */
 export function sameAmount(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 0.01 * Math.max(1, Math.abs(a), Math.abs(b));
+  return Math.abs(a - b) <= 0.01;
 }

@@ -22,7 +22,10 @@ describe("quantitiesIn", () => {
 
   it("compares amounts with float tolerance", () => {
     expect(sameAmount(1 / 3, 0.333)).toBe(true);
+    expect(sameAmount(2 / 3, 0.67)).toBe(true);
     expect(sameAmount(1, 2)).toBe(false);
+    // Found by a live fault-injection run: 201 used to pass for "200g".
+    expect(sameAmount(200, 201)).toBe(false);
   });
 });
 
