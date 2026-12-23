@@ -12,11 +12,11 @@ recipe ─▶ Claude: extract ─▶ checker ─┬─ pass ──────�
 
 ## Run it
 
-Needs Node 20+.
+Needs Node 20.12+.
 
 ```bash
 npm install
-cp .env.example .env              # add ANTHROPIC_API_KEY for live runs (or export it)
+cp .env.example .env              # add ANTHROPIC_API_KEY for live runs (loaded automatically; a shell export also works)
 
 npm start                         # web page on http://localhost:3000
 npm run eval                      # all 3 recipes vs hand-written answers (the one command)
@@ -24,16 +24,19 @@ npm test                          # 52 unit tests: checker rules, parsing, scali
 npm run parse -- recipe.txt --serves 4   # CLI: read one recipe and scale it
 ```
 
-**No API key?** Everything still runs. `npm run eval` and the web page fall back to replaying saved responses for the three sample recipes. The responses shipped in `eval/replays/` are **hand-scripted** (marked `"source": "scripted"`, and labelled as such in every output). They exist so the retry, withdraw and needs-a-look paths can be seen without a key. They are not real model output. To grade the real model, set a key and run `npm run eval`. To save real responses for exact replay later, run `npm run eval -- --record`.
+**No API key?** Everything still runs. `npm run eval` and the web page replay saved responses for the three sample recipes. `eval/replays/recorded/` holds real Claude Opus 5.5 responses from a live run (`--record`). `eval/replays/scripted/` holds **hand-written** responses that deliberately make mistakes, so the retry, withdraw and needs-a-look paths can be seen without a key. They are labelled as scripted in every output.
+
+**Behind a proxy?** If `HTTPS_PROXY` / `HTTP_PROXY` is set, API calls go through it (`NO_PROXY` is honoured). Node's built-in `fetch` ignores these variables, so the app routes the SDK through undici's `EnvHttpProxyAgent`. A `403 Request not allowed` from the API usually means the request left from a region Anthropic doesn't serve, which a proxy fixes.
 
 | Command | What it does |
 |---|---|
 | `npm run eval` | Live if a key is set, otherwise replay |
-| `npm run eval -- --live` / `--replay` | Force one or the other |
-| `npm run eval -- --record` | Live, and save responses to `eval/replays/` |
+| `npm run eval -- --live` / `--replay` | Force live, or replay the recorded real responses |
+| `npm run eval -- --scripted` | Replay the hand-scripted responses (failure paths) |
+| `npm run eval -- --record` | Live, and save responses to `eval/replays/recorded/` |
 | `npm run eval -- --inject-fault` | Corrupt the first AI answer (a wrong amount, a fake unit, a paraphrased quote) to show the checker and retry working |
 | `npm run eval -- --only pasta` | One recipe |
-| `npm run check` | Type-check + tests + replay eval (what CI would run) |
+| `npm run check` | Type-check + tests + both replay evals (what CI runs; no key needed) |
 
 Environment: `RECIPE_MODEL` (default `claude-opus-5-5`), `RECIPE_EFFORT` (default `low`), `RECIPE_MAX_OUTPUT_TOKENS` (8192), `MAX_COST_PER_RECIPE_USD` (0.25), `DAILY_BUDGET_USD` (20), `PORT`.
 
@@ -56,7 +59,7 @@ Plain TypeScript, no AI ([src/checker.ts](src/checker.ts)). The same input alway
 
 Errors block an item. Warnings, such as "no amount given, not scaled" for "salt to taste", are shown but don't block.
 
-**Retries.** Only the failed items go back to the model, each with its own error messages, so a retry costs far less than the first call. The model either sends a corrected item or withdraws it ("Simmer 1 hr" is a step, not an ingredient). After the first try plus 2 retries, the item goes to **needs a look**, with every attempt and its errors. If an entire call fails (refusal, cut off at max_tokens, unparseable), it counts as a try. If the stated servings fail the checker, they're dropped and the user is asked, with no extra AI call, because servings drive every scaled amount.
+**Retries.** Only the failed items go back to the model, each with its own error messages, so the model's output on a retry is small. The model either sends a corrected item or withdraws it ("Simmer 1 hr" is a step, not an ingredient). After the first try plus 2 retries, the item goes to **needs a look**, with every attempt and its errors. If an entire call fails (refusal, cut off at max_tokens, unparseable), it counts as a try. If the stated servings fail the checker, they're dropped and the user is asked, with no extra AI call, because servings drive every scaled amount.
 
 **Logs.** `logs/runs.jsonl` has one JSON line per model call: kind, attempt, the errors sent back, tokens in/out, cost in USD, latency and stop reason. There is also one `check` line per round (which ids passed or failed, and why) and a `recipe_done` summary. Load it with `jq`, a spreadsheet or DuckDB.
 
@@ -68,7 +71,16 @@ The base number only comes from the recipe when the recipe states a single numbe
 
 `npm run eval` runs all three recipes through the full pipeline and grades them against answers I wrote by hand ([eval/answers/](eval/answers/)). Each ingredient is scored on 5 points: found, amount, unit, alternative, and quote. The answer files list accepted alternative readings where a careful person would also be right: "about half a box of spaghetti (8oz)" is 8 oz with 0.5 box as the alternative, or the other way round. Each recipe also gets three recipe-level checks: nothing invented (no heavy cream, no "Simmer"), servings correct, and scaling asks when it should. The output shows ✓/✗ per field, what the checker did on its own, the needs-a-look list, and cost.
 
-Scripted-replay output: 16/17 ingredients fully correct, parmesan on needs-a-look, 9/9 recipe checks. This only shows the machinery working. **Run it live for the real model's score.**
+**Live results (Claude Opus 5.5, low effort):**
+
+| Run | Ingredients correct | Recipe checks | Field score | Calls | Cost |
+|---|---|---|---|---|---|
+| `npm run eval` | 17/17 | 9/9 | 85/85 | 3 (no retries needed) | $0.064 total |
+| `npm run eval -- --inject-fault` (8 faults injected) | 17/17 | 9/9 | 85/85 | 6 (all 8 faults caught, all fixed on retry 1) | $0.120 total |
+
+The scripted replay (`--scripted`) scores 16/17 on purpose, with parmesan on needs-a-look, to show the give-up path.
+
+A live fault-injection run also found a real checker bug: amounts were compared with a 1% relative tolerance, so 201 passed for "200g". The tolerance is now absolute, with a regression test.
 
 The things the answer key treats as traps: `Simmer 1 hr` (a step), `Serves 6-8` (a range: ask), `(NOT soda)` (a note, not an alternative), `pinch` (a real unit with an implied 1), `zest of 1 lemon plus the juice` (one lemon), `parmesan?? lots` (no amount), `heavy cream but i cut it` (must not appear), and no servings stated in the pasta recipe (must ask).
 
@@ -76,14 +88,15 @@ The things the answer key treats as traps: `Simmer 1 hr` (a step), `Serves 6-8` 
 
 Default model is Claude Opus 5.5 at low effort ($4 / $20 per million input / output tokens; thinking tokens are billed as output).
 
-| | Input tokens | Output tokens | Cost |
-|---|---|---|---|
-| First extraction | ~1,400 (instructions + schema + recipe) | ~400–900 (JSON + brief thinking) | **~$0.015–0.025** |
-| Each repair round | ~1,500 | ~200–400 | ~$0.010 |
-| Typical recipe (0–1 retries) | | | **~$0.02–0.035** |
-| Hard ceiling | | | $0.25 per recipe (configurable) |
+Measured on the three recipes (from `logs/runs.jsonl`):
 
-These are **estimates from prompt and output sizes**. I built this without an API key, so no live calls were made. The real numbers per call are printed by `npm run eval` and logged to `logs/runs.jsonl`. Run `npm run eval -- --record` once and replace this table with them. On Claude Haiku 5.5 ($0.10 / $0.50) the same recipe would cost about $0.0005, 40x less. That's a one-line switch (`RECIPE_MODEL=claude-haiku-5-5`), and the eval is how to decide whether the quality holds.
+| | Input tokens | Output tokens | Cost | Time |
+|---|---|---|---|---|
+| Recipe, right first time (1 call) | 3,020–3,054 | 429–511 | **$0.021–0.022** | 7.5–10 s |
+| Recipe with one repair round (2 calls) | 6,245–6,512 | 603–781 | **$0.037–0.041** | 10–14 s |
+| Hard ceiling | | | $0.25 per recipe (configurable) | |
+
+About 85% of the input is the fixed part: instructions plus the output schema, which the API adds to the prompt. So cost barely depends on recipe length, and a repair round costs roughly as much as the first call. Prompt caching would cut that fixed part to a tenth of the price once it clears the cache minimum. On Claude Haiku 5.5 ($0.10 / $0.50) the same recipe would cost about $0.0005, 40x less. That's a one-line switch (`RECIPE_MODEL=claude-haiku-5-5`), and the eval is how to decide whether the quality holds.
 
 ## How I'd cap AI spend
 
@@ -103,7 +116,7 @@ What I'd add for launch, in this order:
 9. **A cheap model first, escalating only on checker failure.** Haiku does the extraction, and only items that still fail after a Haiku retry go to Opus. The checker makes this safe, because a bad cheap answer gets caught, not shipped. I'd switch only once the eval says Haiku holds the score.
 10. **Alerts** at 50% and 80% of the daily budget, and on cost per recipe p95 drifting up (a sign that retries are spiking).
 
-At 10,000 users × ~5 recipes a month, that's ~50k recipes: about $1,000–1,750 a month on Opus 5.5, or tens of dollars on Haiku, before caching.
+At 10,000 users × ~5 recipes a month, that's ~50k recipes: about $1,100–1,300 a month on Opus 5.5 at the measured rates, or tens of dollars on Haiku, before caching.
 
 ## Design choices
 
@@ -128,12 +141,13 @@ src/
   replay.ts     record and replay model responses
   fault.ts      fault injection for demos
   budget.ts     daily spend cap
+  env.ts        loads .env
   server.ts     web server; public/index.html is the page
   cli.ts        command-line reader
 eval/
   recipes.ts    the 3 recipes, verbatim
   answers/      hand-written expected answers
-  replays/      saved model responses (shipped: hand-scripted)
+  replays/      recorded/ = real responses from a live run; scripted/ = hand-written failure cases
   grade.ts      scoring
   run.ts        npm run eval
 test/           vitest unit tests
